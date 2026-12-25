@@ -1,4 +1,12 @@
+# v1.4.0 Changelog
 
-# v1.1.0 Changelog
+- Module files are copied to the image at boot, so updates only apply after a reboot and leave no old files behind
+- Uninstalled modules are removed from the image
+- `REPLACE` works again
+- The image is read-only while the system runs, and is rebuilt if it gets corrupted
+- "Umount modules" in the app profile works again
+- Emulated soft reboot no longer stacks mounts
+- When two modules provide the same file, the module whose ID sorts first wins
+- Logs are in logcat, under the `meta-overlayfs` tag
 
-Fix bootloop
+Updating from v1.3.1 doesn't require reinstalling the modules.

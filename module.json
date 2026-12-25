@@ -1,16 +1,16 @@
 {
     "metamodule": true,
     "summary": "An implementation of a metamodule using OverlayFS for KernelSU",
-    "sourceUrl": "https://github.com/KernelSU-Modules-Repo/meta-overlayfs",
+    "sourceUrl": "https://github.com/GustavMends/meta-overlayfs",
     "additionalAuthors": [
         {
             "type": "add",
-            "name": "KernelSU-Modules-Repo",
-            "link": "https://github.com/KernelSU-Modules-Repo"
+            "name": "Gustavo Mendes",
+            "link": "https://github.com/GustavMends"
         },
         {
             "type": "remove",
-            "name": "tiann"
+            "name": "GustavMends"
         }
     ]
 }
