@@ -67,6 +67,9 @@ if ! mount_image; then
     create_image && mount_image || die "Failed to mount image"
 fi
 
+# mke2fs leaves it unlabeled
+chcon u:object_r:system_file:s0 "$MNT_DIR" 2>/dev/null
+
 if ! "$BINARY" sync; then
     umount "$MNT_DIR"
     die "Failed to copy the modules to the image"
