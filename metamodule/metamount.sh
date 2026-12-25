@@ -108,5 +108,10 @@ fi
 
 "$BINARY" mount || die "Mount failed"
 
+# No overlay uses the image, so don't keep /data busy for nothing
+if ! grep -q "^KSU " /proc/mounts; then
+    umount "$MNT_DIR"
+fi
+
 log "Mount completed successfully"
 exit 0
