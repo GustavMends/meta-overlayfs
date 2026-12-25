@@ -4,6 +4,7 @@
 use anyhow::{Context, Result, bail};
 use log::{info, warn};
 use std::collections::HashMap;
+use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
 use procfs::process::Process;
@@ -65,12 +66,13 @@ pub fn mount_overlayfs(
         if let (Some(upperdir), Some(workdir)) = (upperdir, workdir) {
             data = format!("{data},upperdir={upperdir},workdir={workdir}");
         }
+        let data = CString::new(data)?;
         mount(
             KSU_OVERLAY_SOURCE,
             dest.as_ref(),
             "overlay",
             MountFlags::empty(),
-            data,
+            data.as_c_str(),
         )?;
     }
     Ok(())
