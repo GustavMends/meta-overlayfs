@@ -4,53 +4,54 @@ on:
   push:
     branches: [ "main", "dev", "ci" ]
     paths:
+      - '.github/workflows/meta-overlay.yml'
+      - 'metamodule/**'
       - 'src/**'
-      - 'Cargo.toml'
+      - 'Cargo.*'
       - 'build.sh'
     tags:
-      - '*'
+      - 'v*'
   pull_request:
     branches: [ "main", "dev" ]
+  workflow_dispatch:
 
 permissions:
-  id-token: write
-  contents: write
-  attestations: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        shell: bash
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
+        uses: actions/checkout@v7
 
       - name: Setup Rust
         run: |
           rustup update stable
-          rustup target add aarch64-linux-android
-          rustup target add x86_64-linux-android
+          rustup target add aarch64-linux-android x86_64-linux-android
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: .
           cache-targets: false
 
-      - name: Install cross
-        run: |
-          RUSTFLAGS="" cargo install cross --git https://github.com/cross-rs/cross --rev 66845c1
+      - name: Setup NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r29
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
 
       - name: Build meta-overlayfs metamodule
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: ./build.sh
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: meta-overlayfs
           path: |
@@ -62,28 +63,20 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Download artifact
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: meta-overlayfs
 
-      - name: Get version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-
-      - name: Rename artifact
-        run: |
-          mv target/meta-overlayfs-*.zip meta-overlayfs-${{ steps.version.outputs.VERSION }}.zip
-
       - name: Create Release
-        uses: KernelSU-Modules-Repo/module_release@main
-        with:
-          file: meta-overlayfs-${{ steps.version.outputs.VERSION }}.zip
-          body_path: meta-overlayfs-changelog.md
-          generate_release_notes: true
-
-      - uses: actions/attest-build-provenance@v3
-        with:
-          subject-path: 'meta-overlayfs-${{ steps.version.outputs.VERSION }}.zip'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" target/meta-overlayfs-*.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file metamodule/meta-overlayfs-changelog.md

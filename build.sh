@@ -20,20 +20,10 @@ echo "=========================================="
 echo "Building meta-overlayfs v${VERSION}"
 echo "=========================================="
 
-# Detect build tool
-if command -v cross >/dev/null 2>&1; then
-    BUILD_TOOL="cross"
-    echo "Using cross for compilation"
-else
-    BUILD_TOOL="cargo-ndk"
-    echo "Using cargo ndk for compilation"
-    if ! command -v cargo-ndk >/dev/null 2>&1; then
-        echo "Error: Neither cross nor cargo-ndk found!"
-        echo "Please install one of them:"
-        echo "  - cross: cargo install cross"
-        echo "  - cargo-ndk: cargo install cargo-ndk"
-        exit 1
-    fi
+if ! command -v cargo-ndk >/dev/null 2>&1; then
+    echo "Error: cargo-ndk not found!"
+    echo "Please install it: cargo install cargo-ndk"
+    exit 1
 fi
 
 # Clean output directory
@@ -43,20 +33,8 @@ mkdir -p "$MODULE_OUTPUT_DIR"
 
 # Build for multiple architectures
 echo ""
-echo "Building for aarch64-linux-android..."
-if [ "$BUILD_TOOL" = "cross" ]; then
-    cross build --release --target aarch64-linux-android
-else
-    cargo ndk build -t arm64-v8a --release
-fi
-
-echo ""
-echo "Building for x86_64-linux-android..."
-if [ "$BUILD_TOOL" = "cross" ]; then
-    cross build --release --target x86_64-linux-android
-else
-    cargo ndk build -t x86_64 --release
-fi
+echo "Building for arm64-v8a and x86_64..."
+cargo ndk --platform 26 -t arm64-v8a -t x86_64 build --release --locked
 
 # Copy binaries
 echo ""
