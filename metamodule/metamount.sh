@@ -2,6 +2,9 @@
 # meta-overlayfs Module Mount Handler
 # This script is the entry point for dual-directory module mounting
 
+# ksud runs us with umask 0
+umask 022
+
 MODDIR="${0%/*}"
 IMG_FILE="$MODDIR/modules.img"
 IMG_SIZE_MB=2048
