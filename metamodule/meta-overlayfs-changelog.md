@@ -1,4 +1,9 @@
-# v1.4.1 Changelog
+# v1.4.2 Changelog
+
+- `/data` is unmounted cleanly at shutdown again, with or without modules
+- The image is no longer mounted when no module uses it
+
+# v1.4.1
 
 - Modules are no longer mounted when `/data` is too full to write their files to the image
 - Modules with partition symlinks, such as `vendor -> system/vendor`, are mounted again
