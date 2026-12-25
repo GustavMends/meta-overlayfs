@@ -5,8 +5,8 @@ A reference implementation of the overlayfs mount handler for KernelSU metamodul
 ## Installation
 
 ```bash
-adb push meta-overlayfs-v1.4.0.zip /sdcard/
-adb shell su -c 'ksud module install /sdcard/meta-overlayfs-v1.4.0.zip'
+adb push meta-overlayfs-v1.4.1.zip /sdcard/
+adb shell su -c 'ksud module install /sdcard/meta-overlayfs-v1.4.1.zip'
 adb reboot
 ```
 
@@ -71,7 +71,7 @@ Automatically selects aarch64 or x86_64 binary during installation (~500KB).
 ./build.sh
 ```
 
-Output: `target/meta-overlayfs-v1.4.0.zip`
+Output: `target/meta-overlayfs-v1.4.1.zip`
 
 ## License
 

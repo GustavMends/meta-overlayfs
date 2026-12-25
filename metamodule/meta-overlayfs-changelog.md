@@ -1,4 +1,11 @@
-# v1.4.0 Changelog
+# v1.4.1 Changelog
+
+- Modules are no longer mounted when `/data` is too full to write their files to the image
+- Modules with partition symlinks, such as `vendor -> system/vendor`, are mounted again
+- A FIFO or socket no longer prevents a module from being mounted
+- The root of the image has an SELinux label again
+
+# v1.4.0
 
 - Module files are copied to the image at boot, so updates only apply after a reboot and leave no old files behind
 - Uninstalled modules are removed from the image
