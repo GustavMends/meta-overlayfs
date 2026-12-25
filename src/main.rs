@@ -26,7 +26,8 @@ fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         Some("sync") => sync::sync_modules(&metadata_dir, &content_dir),
         Some("mount") => mount::mount_modules_systemlessly(&metadata_dir, &content_dir),
-        _ => bail!("Usage: meta-overlayfs <sync|mount>"),
+        Some("umount") => mount::umount_partitions(),
+        _ => bail!("Usage: meta-overlayfs <sync|mount|umount>"),
     }
     .inspect_err(|e| error!("{e:#}"))
 }

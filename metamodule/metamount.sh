@@ -51,6 +51,7 @@ log "Starting module mount process"
 [ -f "$BINARY" ] || die "Binary not found: $BINARY"
 mkdir -p "$MNT_DIR"
 
+# Only if emulated-soft-reboot.sh didn't run or failed
 if mountpoint -q "$MNT_DIR"; then
     die "Image is already mounted at $MNT_DIR"
 fi

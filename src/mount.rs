@@ -212,6 +212,27 @@ fn mount_partition(partition_name: &str, lowerdir: &Vec<String>) -> Result<()> {
     mount_overlay(&partition, lowerdir, workdir, upperdir)
 }
 
+/// Bring the stock partitions back
+pub fn umount_partitions() -> Result<()> {
+    let mounts = Process::myself()?
+        .mountinfo()
+        .with_context(|| "get mountinfo")?;
+
+    for partition in PARTITIONS {
+        let root = Path::new("/").join(partition);
+        // More than one if they were stacked. Children go with their parent.
+        for _ in mounts.0.iter().filter(|m| {
+            m.mount_point == root
+                && m.fs_type == "overlay"
+                && m.mount_source.as_deref() == Some(KSU_OVERLAY_SOURCE)
+        }) {
+            info!("umount {}", root.display());
+            umount_dir(&root)?;
+        }
+    }
+    Ok(())
+}
+
 /// Collect enabled module IDs from metadata directory
 ///
 /// Reads module list and status from metadata directory, returns enabled module IDs
