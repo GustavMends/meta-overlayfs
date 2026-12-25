@@ -1,12 +1,12 @@
 // Mirror module content from the modules directory into the image
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use log::{info, warn};
 use std::collections::BTreeMap;
 use std::ffi::{CStr, CString, OsStr};
 use std::fs::{self, Metadata, Permissions};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt, lchown, symlink};
+use std::os::unix::fs::{MetadataExt, PermissionsExt, lchown, symlink};
 use std::path::Path;
 
 use rustix::fs::{
@@ -67,9 +67,7 @@ pub fn sync_modules(metadata_dir: &str, content_dir: &str) -> Result<()> {
 fn has_content(module: &Path) -> bool {
     module.join("module.prop").exists()
         && !module.join(SKIP_MOUNT_FILE_NAME).exists()
-        && PARTITIONS
-            .iter()
-            .any(|part| is_real_dir(&module.join(part)))
+        && PARTITIONS.iter().any(|part| module.join(part).is_dir())
 }
 
 fn is_real_dir(path: &Path) -> bool {
@@ -82,7 +80,8 @@ fn sync_module(module: &Path, dest: &Path) -> Result<()> {
     let mut copied = 0;
     for part in PARTITIONS {
         let (src, dst) = (module.join(part), dest.join(part));
-        if is_real_dir(&src) {
+        // Some modules have vendor -> system/vendor, so follow links here
+        if src.is_dir() {
             copied += sync_tree(&src, &dst)?;
         } else {
             remove(&dst)?;
@@ -137,11 +136,10 @@ fn copy_entry(src: &Path, dst: &Path, meta: &Metadata) -> Result<usize> {
         fs::copy(src, dst)?;
     } else if file_type.is_symlink() {
         symlink(fs::read_link(src)?, dst)?;
-    } else if file_type.is_char_device() && meta.rdev() == 0 {
-        // overlayfs whiteout
-        mknodat(CWD, dst, FileType::CharacterDevice, Mode::empty(), 0)?;
     } else {
-        bail!("unsupported file type");
+        // Mostly overlayfs whiteouts, which are 0:0 character devices
+        let node_type = FileType::from_raw_mode(meta.mode());
+        mknodat(CWD, dst, node_type, Mode::empty(), meta.rdev())?;
     }
     sync_attrs(src, dst, meta)?;
 
