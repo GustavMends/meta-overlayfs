@@ -9,7 +9,6 @@ license = "GPL-3.0"
 [dependencies]
 anyhow = "1"
 log = "0.4"
-hole-punch = { git = "https://github.com/tiann/hole-punch" }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = { version = "0.15", default-features = false }

@@ -18,10 +18,19 @@ Or install via KernelSU Manager → Modules.
 
 Uses dual-directory architecture for ext4 image support:
 
-- **Metadata**: `/data/adb/modules/` - Contains `module.prop`, `disable`, `skip_mount` markers
-- **Content**: `/data/adb/metamodule/mnt/` - Contains `system/`, `vendor/` etc. directories from ext4 images
+- **Metadata**: `/data/adb/modules/` - Contains the installed modules, including the `disable` and `skip_mount` markers
+- **Content**: `/data/adb/metamodule/mnt/` - Contains a copy of their `system/`, `vendor/` etc. directories, in an ext4 image
 
-Scans metadata directory for enabled modules, then mounts their content directories as overlayfs layers.
+`/data` can't be an overlayfs layer on devices where it supports casefolding, so the content has to live in an image.
+
+At boot, `metamount.sh`:
+
+1. Creates the image if there is none, or if the last sync was interrupted
+2. Mounts it and copies only what changed in `/data/adb/modules/`, removing what is gone
+3. Makes the image read-only
+4. Mounts the content of the enabled modules as overlayfs layers
+
+The image only holds copies, so it's safe to delete `modules.img`: the next boot creates it again.
 
 When two modules provide the same file, the module whose ID sorts first wins.
 

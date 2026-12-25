@@ -4,47 +4,78 @@
 
 MODDIR="${0%/*}"
 IMG_FILE="$MODDIR/modules.img"
+IMG_SIZE_MB=2048
 MNT_DIR="$MODDIR/mnt"
 RW_ROOT="/data/adb/modules/.rw"
 PARTITIONS="system vendor product system_ext odm oem"
+
+# Exists while the image is writable. It only holds copies, so if we find
+# this at boot, the last sync was interrupted and the image is rebuilt.
+DIRTY_FILE="$MODDIR/modules.img.dirty"
+
+# Binary path (architecture-specific binary selected during installation)
+BINARY="$MODDIR/meta-overlayfs"
+
+export MODULE_METADATA_DIR="/data/adb/modules"
+export MODULE_CONTENT_DIR="$MNT_DIR"
 
 # Log function
 log() {
     /system/bin/log -t meta-overlayfs "$1"
 }
 
+die() {
+    log "ERROR: $1"
+    exit 1
+}
+
+create_image() {
+    log "Creating modules image"
+    rm -f "$IMG_FILE"
+
+    # Sparse file, it only takes the space the modules need
+    truncate -s "${IMG_SIZE_MB}M" "$IMG_FILE" || return 1
+
+    # No journal, to prevent creating jbd2 sysfs node
+    # Larger inodes, so that the attributes fit in them
+    /system/bin/mke2fs -t ext4 -O ^has_journal -I 512 -m 0 -F "$IMG_FILE" >/dev/null 2>&1
+}
+
+mount_image() {
+    chcon u:object_r:ksu_file:s0 "$IMG_FILE" 2>/dev/null
+    mount -t ext4 -o loop,rw,noatime,discard "$IMG_FILE" "$MNT_DIR"
+}
+
 log "Starting module mount process"
 
-# Ensure ext4 image is mounted
-if ! mountpoint -q "$MNT_DIR" 2>/dev/null; then
-    log "Image not mounted, mounting now..."
+[ -f "$BINARY" ] || die "Binary not found: $BINARY"
+mkdir -p "$MNT_DIR"
 
-    # Check if image file exists
-    if [ ! -f "$IMG_FILE" ]; then
-        log "ERROR: Image file not found at $IMG_FILE"
-        exit 1
-    fi
-
-    # Create mount point
-    mkdir -p "$MNT_DIR"
-
-    # Mount the ext4 image
-    chcon u:object_r:ksu_file:s0 "$IMG_FILE" 2>/dev/null
-    mount -t ext4 -o loop,rw,noatime "$IMG_FILE" "$MNT_DIR" || {
-        log "ERROR: Failed to mount image"
-        exit 1
-    }
-    log "Image mounted successfully at $MNT_DIR"
-else
-    log "Image already mounted at $MNT_DIR"
+if mountpoint -q "$MNT_DIR"; then
+    die "Image is already mounted at $MNT_DIR"
 fi
 
-# Binary path (architecture-specific binary selected during installation)
-BINARY="$MODDIR/meta-overlayfs"
+if [ ! -f "$IMG_FILE" ] || [ -f "$DIRTY_FILE" ]; then
+    create_image || die "Failed to create image"
+fi
 
-if [ ! -f "$BINARY" ]; then
-    log "ERROR: Binary not found: $BINARY"
-    exit 1
+touch "$DIRTY_FILE" && fsync "$DIRTY_FILE" || die "Failed to create $DIRTY_FILE"
+
+if ! mount_image; then
+    log "Failed to mount image, rebuilding it"
+    create_image && mount_image || die "Failed to mount image"
+fi
+
+if ! "$BINARY" sync; then
+    umount "$MNT_DIR"
+    die "Failed to copy the modules to the image"
+fi
+
+# Nothing writes to the image from here on
+if mount -o remount,ro "$MNT_DIR"; then
+    rm -f "$DIRTY_FILE"
+else
+    log "Failed to make the image read-only"
 fi
 
 # Special .rw handling
@@ -68,22 +99,7 @@ if [ -d "$RW_ROOT" ]; then
     done
 fi
 
-# Set dual-directory environment variables
-export MODULE_METADATA_DIR="/data/adb/modules"
-export MODULE_CONTENT_DIR="$MNT_DIR"
-
-log "Metadata directory: $MODULE_METADATA_DIR"
-log "Content directory: $MODULE_CONTENT_DIR"
-log "Executing $BINARY"
-
-# Execute the mount binary
-"$BINARY"
-EXIT_CODE=$?
-
-if [ $EXIT_CODE -ne 0 ]; then
-    log "Mount failed with exit code $EXIT_CODE"
-    exit $EXIT_CODE
-fi
+"$BINARY" mount || die "Mount failed"
 
 log "Mount completed successfully"
 exit 0
