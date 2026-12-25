@@ -23,6 +23,8 @@ Uses dual-directory architecture for ext4 image support:
 
 Scans metadata directory for enabled modules, then mounts their content directories as overlayfs layers.
 
+When two modules provide the same file, the module whose ID sorts first wins.
+
 ### Supported Partitions
 
 system, vendor, product, system_ext, odm, oem

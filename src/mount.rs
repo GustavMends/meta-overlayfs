@@ -3,14 +3,15 @@
 
 use anyhow::{Context, Result, bail};
 use log::{info, warn};
-use std::collections::HashMap;
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
 use procfs::process::Process;
 use rustix::{fd::AsFd, fs::CWD, mount::*};
 
-use crate::defs::{DISABLE_FILE_NAME, KSU_OVERLAY_SOURCE, SKIP_MOUNT_FILE_NAME, SYSTEM_RW_DIR};
+use crate::defs::{
+    DISABLE_FILE_NAME, KSU_OVERLAY_SOURCE, PARTITIONS, SKIP_MOUNT_FILE_NAME, SYSTEM_RW_DIR,
+};
 
 pub fn mount_overlayfs(
     lower_dirs: &[String],
@@ -192,11 +193,6 @@ pub fn umount_dir(src: impl AsRef<Path>) -> Result<()> {
 // ========== Mount coordination logic (from init_event.rs) ==========
 
 fn mount_partition(partition_name: &str, lowerdir: &Vec<String>) -> Result<()> {
-    if lowerdir.is_empty() {
-        warn!("partition: {partition_name} lowerdir is empty");
-        return Ok(());
-    }
-
     let partition = format!("/{partition_name}");
 
     // if /partition is a symlink and linked to /system/partition, then we don't need to overlay it separately
@@ -257,6 +253,9 @@ fn collect_enabled_modules(metadata_dir: &str) -> Result<Vec<String>> {
         enabled.push(module_id);
     }
 
+    // The first lowerdir wins, so don't let the readdir order pick it
+    enabled.sort_unstable();
+
     Ok(enabled)
 }
 
@@ -280,55 +279,21 @@ pub fn mount_modules_systemlessly(metadata_dir: &str, content_dir: &str) -> Resu
 
     info!("Found {} enabled module(s)", enabled_modules.len());
 
-    // 2. Initialize partition lowerdir lists
-    let partition = vec!["vendor", "product", "system_ext", "odm", "oem"];
-    let mut system_lowerdir: Vec<String> = Vec::new();
-    let mut partition_lowerdir: HashMap<String, Vec<String>> = HashMap::new();
+    // 2. Mount each partition with the modules that provide it
+    for partition in PARTITIONS {
+        let lowerdir: Vec<String> = enabled_modules
+            .iter()
+            .map(|id| Path::new(content_dir).join(id).join(partition))
+            .filter(|path| path.is_dir())
+            .map(|path| path.display().to_string())
+            .collect();
 
-    for part in &partition {
-        partition_lowerdir.insert((*part).to_string(), Vec::new());
-    }
-
-    // 3. Read module content from content directory
-    for module_id in &enabled_modules {
-        let module_content_path = Path::new(content_dir).join(module_id);
-
-        if !module_content_path.exists() {
-            warn!("Module {} has no content directory, skipping", module_id);
+        if lowerdir.is_empty() {
             continue;
         }
 
-        info!("Processing module: {}", module_id);
-
-        // Collect system partition
-        let system_path = module_content_path.join("system");
-        if system_path.is_dir() {
-            system_lowerdir.push(system_path.display().to_string());
-            info!("  + system/");
-        }
-
-        // Collect other partitions
-        for part in &partition {
-            let part_path = module_content_path.join(part);
-            if part_path.is_dir()
-                && let Some(v) = partition_lowerdir.get_mut(*part)
-            {
-                v.push(part_path.display().to_string());
-                info!("  + {}/", part);
-            }
-        }
-    }
-
-    // 4. Mount partitions
-    info!("Mounting partitions...");
-
-    if let Err(e) = mount_partition("system", &system_lowerdir) {
-        warn!("mount system failed: {e:#}");
-    }
-
-    for (k, v) in partition_lowerdir {
-        if let Err(e) = mount_partition(&k, &v) {
-            warn!("mount {k} failed: {e:#}");
+        if let Err(e) = mount_partition(partition, &lowerdir) {
+            warn!("mount {partition} failed: {e:#}");
         }
     }
 
