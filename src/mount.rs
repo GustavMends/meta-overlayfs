@@ -185,7 +185,7 @@ pub fn mount_overlay(
 }
 
 pub fn umount_dir(src: impl AsRef<Path>) -> Result<()> {
-    unmount(src.as_ref(), UnmountFlags::empty())
+    unmount(src.as_ref(), UnmountFlags::DETACH)
         .with_context(|| format!("Failed to umount {}", src.as_ref().display()))?;
     Ok(())
 }
