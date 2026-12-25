@@ -76,11 +76,11 @@ if ! "$BINARY" sync; then
 fi
 
 # Nothing writes to the image from here on
-if mount -o remount,ro "$MNT_DIR"; then
-    rm -f "$DIRTY_FILE"
-else
-    log "Failed to make the image read-only"
+if ! mount -o remount,ro "$MNT_DIR"; then
+    umount "$MNT_DIR"
+    die "Failed to make the image read-only"
 fi
+rm -f "$DIRTY_FILE"
 
 # Special .rw handling
 if [ -d "$RW_ROOT" ]; then

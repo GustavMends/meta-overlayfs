@@ -11,7 +11,7 @@ use std::path::Path;
 
 use rustix::fs::{
     AtFlags, CWD, FileType, Mode, Timespec, Timestamps, UTIME_OMIT, XattrFlags, lgetxattr,
-    llistxattr, llistxattr_query, lremovexattr, lsetxattr, mknodat, utimensat,
+    llistxattr, llistxattr_query, lremovexattr, lsetxattr, mknodat, syncfs, utimensat,
 };
 use rustix::io::Errno;
 
@@ -59,7 +59,9 @@ pub fn sync_modules(metadata_dir: &str, content_dir: &str) -> Result<()> {
         }
     }
 
-    Ok(())
+    // With /data full, copying succeeds and only the writeback fails
+    let image = fs::File::open(content_dir)?;
+    syncfs(&image).with_context(|| "Failed to write the image")
 }
 
 fn has_content(module: &Path) -> bool {
