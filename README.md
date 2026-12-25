@@ -34,6 +34,8 @@ The image only holds copies, so it's safe to delete `modules.img`: the next boot
 
 When two modules provide the same file, the module whose ID sorts first wins.
 
+The mounts are also added to KernelSU's umount list, so apps with "Umount modules" enabled see the stock partitions.
+
 ### Supported Partitions
 
 system, vendor, product, system_ext, odm, oem

@@ -5,6 +5,7 @@ use anyhow::{Context, Result, bail};
 use log::{info, warn};
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use procfs::process::Process;
 use rustix::{fd::AsFd, fs::CWD, mount::*};
@@ -192,13 +193,14 @@ pub fn umount_dir(src: impl AsRef<Path>) -> Result<()> {
 
 // ========== Mount coordination logic (from init_event.rs) ==========
 
-fn mount_partition(partition_name: &str, lowerdir: &Vec<String>) -> Result<()> {
+/// Returns false if there is nothing to mount on
+fn mount_partition(partition_name: &str, lowerdir: &Vec<String>) -> Result<bool> {
     let partition = format!("/{partition_name}");
 
     // if /partition is a symlink and linked to /system/partition, then we don't need to overlay it separately
     if Path::new(&partition).read_link().is_ok() {
         warn!("partition: {partition} is a symlink");
-        return Ok(());
+        return Ok(false);
     }
 
     let mut workdir = None;
@@ -209,7 +211,25 @@ fn mount_partition(partition_name: &str, lowerdir: &Vec<String>) -> Result<()> {
         upperdir = Some(system_rw_dir.join(partition_name).join("upperdir"));
     }
 
-    mount_overlay(&partition, lowerdir, workdir, upperdir)
+    mount_overlay(&partition, lowerdir, workdir, upperdir)?;
+    Ok(true)
+}
+
+/// Tell the kernel which overlays to hide from apps with "Umount modules" on
+///
+/// It unmounts whatever is on top, so only list a partition while our overlay
+/// is there. Otherwise apps lose the stock one.
+fn umount_list(op: &str, partition: &str) {
+    let mut cmd = Command::new("ksud");
+    cmd.args(["kernel", "umount", op, &format!("/{partition}")]);
+    if op == "add" {
+        cmd.args(["--flags", "2"]); // MNT_DETACH
+    }
+    match cmd.status() {
+        Ok(status) if status.success() => (),
+        Ok(status) => warn!("umount list: {op} {partition}: {status}"),
+        Err(e) => warn!("umount list: {op} {partition}: {e}"),
+    }
 }
 
 /// Bring the stock partitions back
@@ -227,6 +247,7 @@ pub fn umount_partitions() -> Result<()> {
                 && m.mount_source.as_deref() == Some(KSU_OVERLAY_SOURCE)
         }) {
             info!("umount {}", root.display());
+            umount_list("del", partition);
             umount_dir(&root)?;
         }
     }
@@ -313,8 +334,10 @@ pub fn mount_modules_systemlessly(metadata_dir: &str, content_dir: &str) -> Resu
             continue;
         }
 
-        if let Err(e) = mount_partition(partition, &lowerdir) {
-            warn!("mount {partition} failed: {e:#}");
+        match mount_partition(partition, &lowerdir) {
+            Ok(true) => umount_list("add", partition),
+            Ok(false) => (),
+            Err(e) => warn!("mount {partition} failed: {e:#}"),
         }
     }
 

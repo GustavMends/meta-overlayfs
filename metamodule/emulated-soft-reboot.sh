@@ -8,6 +8,7 @@ MNT_DIR="$MODDIR/mnt"
 "$MODDIR/meta-overlayfs" umount
 
 if mountpoint -q "$MNT_DIR"; then
+    ksud kernel umount del "$MNT_DIR"
     umount -l "$MNT_DIR"
     # Running processes may still use the old image, so leave it to them
     rm -f "$MODDIR/modules.img"
