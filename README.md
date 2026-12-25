@@ -39,7 +39,14 @@ mkdir -p /data/adb/modules/.rw/system/{upperdir,workdir}
 
 - `MODULE_METADATA_DIR` - Metadata location (default: `/data/adb/modules/`)
 - `MODULE_CONTENT_DIR` - Content location (default: `/data/adb/metamodule/mnt/`)
-- `RUST_LOG` - Log level (debug, info, warn, error)
+
+## Logs
+
+Both the script and the binary log to logcat:
+
+```bash
+adb logcat -s meta-overlayfs
+```
 
 ## Architecture
 

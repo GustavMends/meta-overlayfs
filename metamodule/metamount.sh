@@ -10,7 +10,7 @@ PARTITIONS="system vendor product system_ext odm oem"
 
 # Log function
 log() {
-    echo "[meta-overlayfs] $1"
+    /system/bin/log -t meta-overlayfs "$1"
 }
 
 log "Starting module mount process"

@@ -1,5 +1,5 @@
 use anyhow::Result;
-use log::info;
+use log::{error, info};
 
 mod defs;
 mod mount;
@@ -11,10 +11,11 @@ fn main() -> Result<()> {
         return xcp::run(&args[2..]);
     }
 
-    // Initialize logger
-    env_logger::builder()
-        .filter_level(log::LevelFilter::Info)
-        .init();
+    android_logger::init_once(
+        android_logger::Config::default()
+            .with_max_level(log::LevelFilter::Info)
+            .with_tag("meta-overlayfs"),
+    );
 
     info!("meta-overlayfs v{}", env!("CARGO_PKG_VERSION"));
 
@@ -28,7 +29,8 @@ fn main() -> Result<()> {
     info!("Content directory: {}", content_dir);
 
     // Execute dual-directory mounting
-    mount::mount_modules_systemlessly(&metadata_dir, &content_dir)?;
+    mount::mount_modules_systemlessly(&metadata_dir, &content_dir)
+        .inspect_err(|e| error!("Mount failed: {e:#}"))?;
 
     info!("Mount completed successfully");
     Ok(())
