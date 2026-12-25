@@ -1,0 +1,4 @@
+# init doesn't unmount overlays, and as long as they exist the modules image
+# keeps /data busy. It waits for this before it unmounts the partitions.
+on shutdown
+    exec u:r:ksu:s0 root -- /system/bin/timeout -s KILL 5 /system/bin/sh /data/adb/modules/meta-overlayfs/shutdown.sh

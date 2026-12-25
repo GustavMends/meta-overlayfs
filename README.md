@@ -30,6 +30,8 @@ At boot, `metamount.sh`:
 3. Makes the image read-only
 4. Mounts the content of the enabled modules as overlayfs layers
 
+At shutdown, `initrc/meta-overlayfs.rc` makes init run `shutdown.sh`, which removes the overlays and the image. Otherwise `/data` can't be unmounted.
+
 The image only holds copies, so it's safe to delete `modules.img`: the next boot creates it again.
 
 When two modules provide the same file, the module whose ID sorts first wins.

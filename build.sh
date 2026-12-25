@@ -48,6 +48,7 @@ cp target/x86_64-linux-android/release/meta-overlayfs \
 echo "Copying metamodule files..."
 cp "$METAMODULE_DIR"/module.prop "$MODULE_OUTPUT_DIR/"
 cp "$METAMODULE_DIR"/*.sh "$MODULE_OUTPUT_DIR/"
+cp -r "$METAMODULE_DIR"/initrc "$MODULE_OUTPUT_DIR/"
 
 # Set permissions
 echo "Setting permissions..."
